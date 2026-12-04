@@ -37,7 +37,19 @@ class Feed:
 
 
 # X (Twitter) accounts, read by x_ingest.py through Apify (X has no free feed).
-X_HANDLES = ["_akhaliq", "karpathy", "sama", "ylecun", "swyx", "bindureddy", "RowanCheung", "levelsio"]
+X_HANDLES = [
+    # Original 8
+    "_akhaliq", "karpathy", "sama", "ylecun", "swyx", "bindureddy", "RowanCheung", "levelsio",
+    # Labs and leaders
+    "AnthropicAI", "OpenAI", "OpenAIDevs", "GoogleDeepMind", "demishassabis", "sundarpichai", "gdb",
+    "AndrewYNg", "ilyasut", "JeffDean", "mustafasuleyman",
+    # Agents and coding tools
+    "hwchase17", "jerryjliu0", "simonw", "alexalbert__", "OfficialLoganK", "bcherny", "amasad", "skirano",
+    "_philschmid",
+    # Research, open source and practitioners
+    "ClementDelangue", "natolambert", "rasbt", "fchollet", "DrJimFan", "jeremyphoward", "emollick",
+    "AravSrinivas", "ch402",
+]
 
 # Base address of your self-hosted RSSHub (see rsshub/README.md). Empty = RSSHub sources stay off.
 RSSHUB_URL = os.getenv("RSSHUB_URL", "").strip().rstrip("/")
