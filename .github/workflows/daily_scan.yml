@@ -1,0 +1,67 @@
+name: Daily scan
+
+# The full daily headline scan: every enabled feed plus every X account (Apify), no source skipped.
+# Same as running `python daily_scan.py` in backend/ without --no-x, but on GitHub, so it needs
+# no setup on either computer. The report is printed in the log and attached as an artifact.
+# Needs repository secrets: DATABASE_URL, APIFY_TOKEN, RSSHUB_URL.
+# Started by hand (Actions tab > Daily scan > Run workflow) or by a push to the branch below.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "How many hours back to look"
+        default: "24"
+  push:
+    branches: [claude/youthful-cannon-jkfm4p]
+    paths: [".github/workflows/daily_scan.yml"]
+
+concurrency:
+  group: daily-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+      RSSHUB_URL: ${{ secrets.RSSHUB_URL }}
+      ENABLE_SCHEDULER: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check secrets are present
+        run: |
+          for v in DATABASE_URL APIFY_TOKEN RSSHUB_URL; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v is missing."; exit 1; fi
+          done
+
+      - name: Run the scan (all feeds and all X accounts)
+        run: python daily_scan.py --hours "${{ github.event.inputs.hours || '24' }}"
+
+      - name: Print the report
+        if: always()
+        run: cat ../reels/work/headlines_*.txt
+
+      - name: Attach the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: headlines
+          path: reels/work/headlines_*.txt
