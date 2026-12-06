@@ -1,0 +1,65 @@
+name: Daily scan
+
+# Runs backend/daily_scan.py over every enabled feed AND the X accounts (Apify), nothing skipped.
+# Start it by hand: Actions tab -> "Daily scan" -> Run workflow. The report is uploaded as an artifact
+# (headlines_YYYY-MM-DD.txt) and also printed in the job log.
+# Needs repository secrets: DATABASE_URL, APIFY_TOKEN. Optional: RSSHUB_URL.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "Look back this many hours"
+        default: "24"
+
+concurrency:
+  group: daily-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+      RSSHUB_URL: ${{ secrets.RSSHUB_URL }}
+      ENABLE_SCHEDULER: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check secrets are present
+        run: |
+          for v in DATABASE_URL APIFY_TOKEN; do
+            if [ -z "${!v}" ]; then echo "::error::Repository secret $v is missing"; exit 1; fi
+          done
+          if [ -z "$RSSHUB_URL" ]; then echo "::warning::RSSHUB_URL is empty: RSSHub feeds stay off"; fi
+
+      - name: Run the full scan (feeds + X)
+        run: python daily_scan.py --hours "${{ inputs.hours }}"
+
+      - name: Print the report
+        if: always()
+        run: cat ../reels/work/headlines_*.txt || true
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-scan-report
+          path: reels/work/headlines_*.txt
+          if-no-files-found: warn
